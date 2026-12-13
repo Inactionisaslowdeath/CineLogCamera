@@ -27,9 +27,14 @@ jobs:
           echo "$PWD/xtool.app/Contents/Resources/bin" >> "$GITHUB_PATH"
       - name: Build and inspect unsigned iPhone IPA
         run: bash Scripts/build_xtool.sh
+      - name: Encrypt the test build for the developer
+        run: |
+          openssl cms -encrypt -binary -aes256 -outform DER \
+            -in .build/CineLogCamera-unsigned.ipa -out CineLogCamera.ipa.cms \
+            Packaging/artifact-public.pem
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: CineLogCamera-unsigned
-          path: .build/CineLogCamera-unsigned.ipa
+          name: CineLogCamera-encrypted
+          path: CineLogCamera.ipa.cms
           if-no-files-found: error
           retention-days: 7

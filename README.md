@@ -6,7 +6,7 @@ The probe and the movie recorder run sequentially. A pixel buffer observation on
 
 ## Build
 
-The Camera Lab iOS workflow runs portable tests and builds an **unsigned** IPA on macOS. An unsigned archive cannot launch on an iPhone. The workflow does not receive Apple credentials or provisioning profiles.
+The Camera Lab iOS workflow runs portable tests and builds an **unsigned** IPA on macOS. It encrypts the archive to the developer's public certificate before upload. No Apple credentials or provisioning profiles are used. An unsigned archive cannot launch on an iPhone. For your own build, use the local commands below or replace the artifact recipient certificate in your fork.
 
 On a Mac with full Xcode selected, Python 3 and [xtool](https://github.com/xtool-org/xtool) installed, run these commands from the checkout.
 
