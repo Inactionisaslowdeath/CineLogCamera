@@ -1,0 +1,159 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		CAFE00000000000000000001 = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = 1; };
+			buildConfigurationList = CAFE00000000000000000009;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base,);
+			mainGroup = CAFE00000000000000000002;
+			productRefGroup = CAFE00000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (CAFE00000000000000000004,);
+		};
+		CAFE00000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				CAFE00000000000000000015,
+				CAFE00000000000000000016,
+				CAFE00000000000000000017,
+				CAFE00000000000000000018,
+				CAFE00000000000000000019,
+				CAFE0000000000000000001A,
+				CAFE0000000000000000001B,
+				CAFE0000000000000000001C,
+				CAFE0000000000000000001D,
+				CAFE0000000000000000001E,
+				CAFE00000000000000000003,
+			);
+			sourceTree = "<group>";
+		};
+		CAFE00000000000000000003 = {isa = PBXGroup; children = (CAFE00000000000000000005,); name = Products; sourceTree = "<group>"; };
+		CAFE00000000000000000004 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CAFE0000000000000000000A;
+			buildPhases = (CAFE00000000000000000006, CAFE00000000000000000007, CAFE00000000000000000008,);
+			buildRules = ();
+			dependencies = ();
+			name = CineLogCamera;
+			productName = CineLogCamera;
+			productReference = CAFE00000000000000000005;
+			productType = "com.apple.product-type.application";
+		};
+		CAFE00000000000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CineLogCamera.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CAFE00000000000000000006 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CAFE0000000000000000001F,
+				CAFE00000000000000000020,
+				CAFE00000000000000000021,
+				CAFE00000000000000000022,
+				CAFE00000000000000000023,
+				CAFE00000000000000000024,
+				CAFE00000000000000000025,
+				CAFE00000000000000000026,
+				CAFE00000000000000000027,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CAFE00000000000000000007 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		CAFE00000000000000000008 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (CAFE00000000000000000028,); runOnlyForDeploymentPostprocessing = 0; };
+		CAFE00000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (CAFE0000000000000000000B, CAFE0000000000000000000C,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		CAFE0000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (CAFE0000000000000000000D, CAFE0000000000000000000E,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		CAFE0000000000000000000B = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+			};
+			name = Debug;
+		};
+		CAFE0000000000000000000D = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "CineLog Lab";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.cinelog.lab.ios3cdaca5c0cef;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		CAFE0000000000000000000C = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		CAFE0000000000000000000E = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "CineLog Lab";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.cinelog.lab.ios3cdaca5c0cef;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		CAFE00000000000000000015 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/CineLogApp.swift"; sourceTree = "<group>"; };
+		CAFE0000000000000000001F = {isa = PBXBuildFile; fileRef = CAFE00000000000000000015; };
+		CAFE00000000000000000016 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Camera/CameraCapabilities.swift"; sourceTree = "<group>"; };
+		CAFE00000000000000000020 = {isa = PBXBuildFile; fileRef = CAFE00000000000000000016; };
+		CAFE00000000000000000017 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Camera/CameraManager.swift"; sourceTree = "<group>"; };
+		CAFE00000000000000000021 = {isa = PBXBuildFile; fileRef = CAFE00000000000000000017; };
+		CAFE00000000000000000018 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Camera/CameraSession.swift"; sourceTree = "<group>"; };
+		CAFE00000000000000000022 = {isa = PBXBuildFile; fileRef = CAFE00000000000000000018; };
+		CAFE00000000000000000019 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Camera/CameraState.swift"; sourceTree = "<group>"; };
+		CAFE00000000000000000023 = {isa = PBXBuildFile; fileRef = CAFE00000000000000000019; };
+		CAFE0000000000000000001A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LabCore/FormatReport.swift"; sourceTree = "<group>"; };
+		CAFE00000000000000000024 = {isa = PBXBuildFile; fileRef = CAFE0000000000000000001A; };
+		CAFE0000000000000000001B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Recording/RecordingReport.swift"; sourceTree = "<group>"; };
+		CAFE00000000000000000025 = {isa = PBXBuildFile; fileRef = CAFE0000000000000000001B; };
+		CAFE0000000000000000001C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UI/CameraLabScreen.swift"; sourceTree = "<group>"; };
+		CAFE00000000000000000026 = {isa = PBXBuildFile; fileRef = CAFE0000000000000000001C; };
+		CAFE0000000000000000001D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UI/CameraScreen.swift"; sourceTree = "<group>"; };
+		CAFE00000000000000000027 = {isa = PBXBuildFile; fileRef = CAFE0000000000000000001D; };
+		CAFE0000000000000000001E = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "App/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		CAFE00000000000000000028 = {isa = PBXBuildFile; fileRef = CAFE0000000000000000001E; };
+	};
+	rootObject = CAFE00000000000000000001;
+}

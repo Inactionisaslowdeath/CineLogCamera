@@ -1,0 +1,7 @@
+version: 1
+product: CineLogCamera
+bundleID: dev.cinelog.lab.ios3cdaca5c0cef
+infoPath: Info.plist
+resources:
+  - PrivacyInfo.xcprivacy
+skipLSP: true

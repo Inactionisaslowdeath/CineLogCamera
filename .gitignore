@@ -1,0 +1,17 @@
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+*.mov
+*.MOV
+*.ipa
+*.xcarchive
+*.mobileprovision
+*.p12
+*.p8
+*.cer
+.env
+CineLog-*.txt
+__pycache__/

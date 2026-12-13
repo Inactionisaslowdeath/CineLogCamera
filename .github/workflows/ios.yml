@@ -1,0 +1,35 @@
+name: Camera Lab iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Test portable camera logic
+        run: |
+          xcodebuild -version
+          swift test
+      - name: Install verified xtool 1.24.0
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o xtool.zip https://github.com/xtool-org/xtool/releases/download/1.24.0/xtool.app.zip
+          echo 'a56e98d69dea02a97a17e609f0ae8771c57ffaab23f1d62513fd9ada222026b3  xtool.zip' | shasum -a 256 -c -
+          ditto -x -k xtool.zip .
+          echo "$PWD/xtool.app/Contents/Resources/bin" >> "$GITHUB_PATH"
+      - name: Build and inspect unsigned iPhone IPA
+        run: bash Scripts/build_xtool.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CineLogCamera-unsigned
+          path: .build/CineLogCamera-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
