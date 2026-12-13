@@ -6,6 +6,12 @@ The probe and the movie recorder run sequentially. A pixel buffer observation on
 
 Version 0.2.0 adds an opt-in **4K30 HLG** experiment on the rear main camera. It requests x420 in HLG BT.2020, checks 12 time-ordered UHD buffers, then requests HEVC with the same camera settings. Open Camera Lab for the probe results and Last clip for the saved file header. Keep the matching MOV and TXT for independent decoding. Choose Native to return to automatic capture.
 
+## Manual controls · 0.3.0
+
+Choose the lens and mode first. Open **Controls** when the preview is ready. **Lock current** fills in the supported settings. Adjust ISO, shutter, RGB gains or lens position and tap **Apply**. Each switch can also be used independently. The shutter ceiling follows the frame duration. White balance gains are normalized to a minimum channel of one. Apply waits for hardware completion. Inspect the readback before recording. **Reset to Auto**, lens changes, mode changes and session restarts restore automatic operation.
+
+Save the MOV, TXT and CSV together. CSV rows include start, half-second samples and end, measured values, target values for enabled locks, Unix and elapsed seconds, recorded movie duration where available, active frame durations, stabilization and thermal state. Samples describe device state at polling time. They are independent of individual video frame timestamps. Drift flags compare against the first readback with a 1% tolerance for ISO, duration and white balance gains, or 0.01 lens position. Check actual values against the targets as well.
+
 ## Build
 
 The Camera Lab iOS workflow runs portable tests and builds an **unsigned** IPA on macOS. It encrypts the archive to the developer's public certificate before upload. No Apple credentials or provisioning profiles are used. An unsigned archive cannot launch on an iPhone. For your own build, use the local commands below or replace the artifact recipient certificate in your fork.

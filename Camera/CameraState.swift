@@ -6,6 +6,12 @@ struct CameraState {
     var selectedID: String?
     var capabilities: CameraCapabilities?
     var telemetry = ""
+    var limits: ControlLimits?
+    var actual = ControlValues()
+    var requested = ControlValues()
+    var applying = false
+    var controlError: String?
+    var lockNote = ""
     var probe = "Waiting for a live frame"
     var configuration = ""
     var microphone = false
@@ -38,6 +44,9 @@ struct CameraState {
         \(configuration)
         Camera readout at report time
         \(telemetry)
+        Controls · \(requested.summary) · \(lockNote)
+        Measured WB gains · \(actual.red), \(actual.green), \(actual.blue)
+        Measured lens position · \(actual.position)
 
         Device formats (\(list.count))
         \(list.joined(separator: "\n\n"))

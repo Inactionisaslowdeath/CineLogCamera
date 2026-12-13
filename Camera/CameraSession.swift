@@ -26,6 +26,10 @@ final class CameraSession: NSObject {
     private var movie: AVCaptureMovieFileOutput?
     private var currentURL: URL?
     private var captureReport = ""
+    private var controlID = UUID()
+    private var trace: ExposureTrace?
+    private var logTimer: DispatchSourceTimer?
+    private var retained: ControlValues?
     private var stopWhenStarted = false
     private var observers: [NSObjectProtocol] = []
 
@@ -78,7 +82,7 @@ final class CameraSession: NSObject {
     func select(_ id: String) {
         queue.async {
             guard self.foreground, self.state.ready, !self.state.hlg, self.state.phase == .idle,
-                  id != self.state.selectedID else { return }
+                  !self.state.applying, id != self.state.selectedID else { return }
             self.configure(id: id, audio: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
         }
     }
@@ -86,7 +90,7 @@ final class CameraSession: NSObject {
     func useHLG(_ enabled: Bool) {
         queue.async {
             guard self.foreground, self.state.phase == .idle, !self.state.permissionBlocked,
-                  enabled != self.state.hlg else { return }
+                  !self.state.applying, enabled != self.state.hlg else { return }
             self.state.hlg = enabled
             self.configure(id: self.state.selectedID, audio: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
         }
@@ -96,8 +100,97 @@ final class CameraSession: NSObject {
         queue.async {
             guard self.state.ready, let device = self.device else { return }
             self.state.telemetry = CameraCapabilities.telemetry(device)
+            self.state.actual = DeviceControls.read(device)
             self.publish()
         }
+    }
+
+    func applyControls(_ draft: ControlValues, for id: String?) {
+        queue.async {
+            guard self.foreground, self.state.ready, self.state.phase == .idle, !self.state.applying,
+                  id == self.state.selectedID, let d = self.device else { return }
+            let group = DispatchGroup()
+            let token = UUID()
+            let target = draft.normalized
+            do {
+                guard !draft.manual || DeviceControls.limits(d)?.accepts(draft) == true else {
+                    throw LabError("Camera limits changed. Reopen Controls.")
+                }
+                try DeviceControls.apply(target, to: d, group: group)
+            } catch {
+                self.state.notice = error.localizedDescription
+                self.publish()
+                return
+            }
+            self.controlID = token
+            self.state.applying = true
+            self.state.requested = target
+            self.state.notice = nil
+            self.state.controlError = nil
+            self.retained = nil
+            self.publish()
+            group.notify(queue: self.queue) { [weak self] in
+                guard let self, self.controlID == token, self.state.applying else { return }
+                self.state.applying = false
+                guard self.foreground, self.state.ready else { return }
+                let actual = DeviceControls.read(d)
+                self.state.actual = actual
+                self.state.telemetry = CameraCapabilities.telemetry(d)
+                self.state.limits = DeviceControls.limits(d)
+                if self.state.hlg && !self.stillHLG(d) {
+                    self.unavailable("Frame timing changed. Retry before recording.")
+                    return
+                }
+                let wrongMode = (target.exposure != actual.exposure) ||
+                    (self.state.limits?.white == true && target.white != actual.white) ||
+                    (self.state.limits?.focus == true && target.focus != actual.focus)
+                if wrongMode {
+                    self.state.controlError = "Lock state changed. Reapply controls or reset to Auto."
+                } else {
+                    var baseline = actual
+                    baseline.exposure = target.exposure
+                    baseline.white = target.white
+                    baseline.focus = target.focus
+                    self.retained = baseline
+                }
+                let differences = actual.issues(comparedTo: target)
+                self.state.lockNote = differences.isEmpty ? "Applied" :
+                    "Readback differs from request · " + differences.joined(separator: ", ")
+                self.state.notice = self.state.controlError ?? (differences.isEmpty ? nil : self.state.lockNote)
+                self.publish()
+            }
+            self.queue.asyncAfter(deadline: .now() + 5) { [weak self] in
+                guard let self, self.controlID == token, self.state.applying else { return }
+                self.state.applying = false
+                self.state.controlError = "Settings timed out. Reapply controls or reset to Auto."
+                self.state.notice = self.state.controlError
+                self.publish()
+            }
+        }
+    }
+
+    private func logSample(_ event: String) {
+        guard trace != nil, let d = device, let output = movie else { return }
+        let values = DeviceControls.read(d)
+        state.actual = values
+        let mode = output.connection(with: .video)?.activeVideoStabilizationMode.rawValue ?? -99
+        trace?.append(event: event, host: CMClockGetTime(CMClockGetHostTimeClock()).seconds,
+                      date: Date(), movie: output.recordedDuration.seconds, actual: values,
+                      minFrame: d.activeVideoMinFrameDuration.seconds, maxFrame: d.activeVideoMaxFrameDuration.seconds,
+                      stabilization: mode, thermal: ProcessInfo.processInfo.thermalState.rawValue,
+                      formatOK: !state.hlg || stillHLG(d))
+    }
+
+    private func startLogging(_ url: URL) {
+        logSample("start")
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + .milliseconds(500), repeating: .milliseconds(500))
+        timer.setEventHandler { [weak self] in
+            guard let self, self.currentURL == url, self.state.phase == .recording else { return }
+            self.logSample("sample")
+        }
+        logTimer = timer
+        timer.resume()
     }
 
     private func sessionEvent(_ name: Notification.Name, error: String?) {
@@ -167,6 +260,13 @@ final class CameraSession: NSObject {
     }
 
     private func configure(id: String?, audio: Bool) {
+        controlID = UUID()
+        retained = nil
+        state.limits = nil
+        state.requested = ControlValues()
+        state.controlError = nil
+        state.lockNote = ""
+        state.applying = false
         state.ready = false
         state.message = state.hlg ? "Checking 4K30 HLG buffers…" : "Measuring camera output…"
         state.notice = nil
@@ -303,6 +403,9 @@ final class CameraSession: NSObject {
             return
         }
         if connection.isVideoOrientationSupported { connection.videoOrientation = .portrait }
+        if connection.isVideoStabilizationSupported { connection.preferredVideoStabilizationMode = .off }
+        do { try DeviceControls.apply(ControlValues(), to: device, group: DispatchGroup()) }
+        catch { unavailable(error.localizedDescription); return }
         let codecs = output.availableVideoCodecTypes
         if state.hlg && (!codecs.contains(.hevc) || !stillHLG(device) || !experiment.passed) {
             unavailable("The movie output could not retain 4K30 HLG with HEVC.")
@@ -313,12 +416,15 @@ final class CameraSession: NSObject {
             output.setOutputSettings([AVVideoCodecKey: preferred], for: connection)
         }
         movie = output
+        state.limits = DeviceControls.limits(device)
+        state.actual = DeviceControls.read(device)
         state.microphone = output.connection(with: .audio)?.isActive == true
         state.configuration = """
         \(presetName) · requested codec \(preferred?.rawValue ?? "system default")
         \(CameraCapabilities.describe(device.activeFormat))
         Active · \(CameraCapabilities.color(device.activeColorSpace)) · camera HDR flag \(device.isVideoHDREnabled ? "on" : "off")
         Audio · \(state.microphone ? "connected" : "off — silent video")
+        Stabilization · \(connection.activeVideoStabilizationMode.rawValue) (0 is off)
         """
         state.telemetry = CameraCapabilities.telemetry(device)
         state.ready = true
@@ -328,7 +434,15 @@ final class CameraSession: NSObject {
 
     func toggleRecording() {
         queue.async {
-            guard self.foreground, self.state.ready, let movie = self.movie else { return }
+            guard self.foreground, self.state.ready, let movie = self.movie, let device = self.device,
+                  !self.state.applying, self.state.controlError == nil else { return }
+            if self.state.phase == .idle, let retained = self.retained,
+               !DeviceControls.read(device).issues(comparedTo: retained).isEmpty {
+                self.state.controlError = "Readback drifted. Reapply controls before recording."
+                self.state.notice = self.state.controlError
+                self.publish()
+                return
+            }
             if self.state.phase == .idle && self.state.hlg && self.device.map(self.stillHLG) != true {
                 self.unavailable("4K30 HLG configuration changed. Retry before recording.")
                 return
@@ -341,6 +455,9 @@ final class CameraSession: NSObject {
                 self.state.notice = nil
                 self.stopWhenStarted = false
                 self.currentURL = url
+                self.state.actual = DeviceControls.read(device)
+                self.state.telemetry = CameraCapabilities.telemetry(device)
+                self.trace = ExposureTrace(requested: self.state.requested)
                 self.captureReport = self.state.report
                 movie.startRecording(to: url, recordingDelegate: self)
             }
@@ -418,6 +535,7 @@ extension CameraSession: AVCaptureFileOutputRecordingDelegate {
         queue.async {
             guard fileURL == self.currentURL, self.state.phase.accept(.began) else { return }
             self.state.startTime = Date()
+            self.startLogging(fileURL)
             if self.stopWhenStarted { self.stopIfNecessary() }
             self.publish()
         }
@@ -427,6 +545,11 @@ extension CameraSession: AVCaptureFileOutputRecordingDelegate {
                     from connections: [AVCaptureConnection], error: Error?) {
         queue.async {
             guard url == self.currentURL, self.state.phase.accept(.closed) else { return }
+            self.logTimer?.cancel()
+            self.logTimer = nil
+            self.logSample("end")
+            let measurements = self.trace
+            self.trace = nil
             self.state.startTime = nil
             if !self.foreground { self.session.stopRunning() }
             if let error = error as NSError?,
@@ -438,16 +561,26 @@ extension CameraSession: AVCaptureFileOutputRecordingDelegate {
             let hlg = self.state.hlg
             self.publish()
             Task {
+                var logNote = "Exposure log unavailable"
+                var logFailed = true
+                if let measurements {
+                    do {
+                        let csv = url.deletingPathExtension().appendingPathExtension("csv")
+                        try measurements.csv.write(to: csv, atomically: true, encoding: .utf8)
+                        logNote = "Exposure CSV · " + measurements.summary
+                        logFailed = false
+                    } catch { logNote = "Exposure CSV failed · \(error.localizedDescription)" }
+                }
                 do {
                     let report = try await RecordingReport.inspect(url, hlg: hlg)
                     let warning = error.map { "Recording stopped · \($0.localizedDescription)" }
                     let sidecar = url.deletingPathExtension().appendingPathExtension("txt")
-                    let contents = [url.lastPathComponent, report.details, report.assessment, warning, snapshot]
+                    let contents = [url.lastPathComponent, report.details, report.assessment, warning, logNote, snapshot]
                         .compactMap { $0 }.joined(separator: "\n\n")
                     let note: String?
                     do {
                         try contents.write(to: sidecar, atomically: true, encoding: .utf8)
-                        note = warning ?? report.assessment
+                        note = [warning, logFailed ? nil : report.assessment, logNote].compactMap { $0 }.joined(separator: "\n")
                     } catch {
                         note = "Movie saved. Could not save measurements · \(error.localizedDescription)"
                     }

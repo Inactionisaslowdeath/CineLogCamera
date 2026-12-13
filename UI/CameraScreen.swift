@@ -32,6 +32,7 @@ struct CameraScreen: View {
     @StateObject private var manager = CameraManager()
     @Environment(\.scenePhase) private var scene
     @State private var showLab = false
+    @State private var showControls = false
     @State private var review: RecordingReport?
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private var state: CameraState { manager.state }
@@ -97,12 +98,25 @@ struct CameraScreen: View {
                 Text(HLGExperiment.label).tag(true)
             }
             .pickerStyle(.segmented)
-            .disabled(state.phase != .idle || state.permissionBlocked || (!state.ready && !state.hlg))
+            .disabled(state.applying || state.phase != .idle || state.permissionBlocked || (!state.ready && !state.hlg))
             if state.hlg && state.ready {
                 Text("MAIN   ·   x420   ·   12/12 UHD buffers   ·   HEVC requested")
                     .font(.caption2.monospaced()).foregroundStyle(.orange)
                     .lineLimit(1).minimumScaleFactor(0.72)
             }
+            Button { showControls = true } label: {
+                HStack {
+                    Label("Controls", systemImage: "slider.horizontal.3")
+                    Spacer()
+                    Text(state.applying ? "Applying…" : state.requested.summary)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                    Image(systemName: "chevron.right")
+                }
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 12).frame(minHeight: 44)
+                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+            }
+            .disabled(!state.ready || state.applying || state.limits == nil || state.phase != .idle)
             HStack(spacing: 4) {
                 ForEach(state.lenses) { lens in
                     Button { manager.capture.select(lens.id) } label: {
@@ -115,7 +129,7 @@ struct CameraScreen: View {
                     }
                 }
             }
-            .disabled(state.hlg || !state.ready || state.phase != .idle)
+            .disabled(state.hlg || state.applying || !state.ready || state.phase != .idle)
 
             HStack {
                 Button { review = state.clip } label: {
@@ -134,7 +148,8 @@ struct CameraScreen: View {
                     }
                 }
                 .accessibilityLabel(state.phase == .recording ? "Stop recording" : "Start recording")
-                .disabled(!state.ready || (state.phase != .idle && state.phase != .recording))
+                .disabled(!state.ready || state.applying || state.controlError != nil ||
+                            (state.phase != .idle && state.phase != .recording))
                 .opacity(state.ready ? 1 : 0.45)
                 Button { showLab = true } label: {
                     Label("Camera Lab", systemImage: "list.bullet.rectangle")
@@ -154,6 +169,9 @@ struct CameraScreen: View {
         }
         .onReceive(timer) { _ in manager.tick() }
         .sheet(isPresented: $showLab) { CameraLabScreen(state: state) }
+        .sheet(isPresented: $showControls) {
+            if let limits = state.limits { ControlsScreen(manager: manager, limits: limits) }
+        }
         .sheet(item: $review) { ClipScreen(clip: $0) }
     }
 
