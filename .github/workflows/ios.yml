@@ -38,3 +38,5 @@ jobs:
           path: CineLogCamera.ipa.cms
           if-no-files-found: error
           retention-days: 7
+      - name: Check launch in a disposable iPhone 14 simulator
+        run: bash Scripts/smoke_simulator.sh

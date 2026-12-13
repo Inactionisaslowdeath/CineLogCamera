@@ -1,6 +1,7 @@
 """Check the unsigned xtool archive before passing it to a device signer."""
 import plistlib
 from pathlib import Path
+import struct
 import sys
 from zipfile import ZipFile
 
@@ -11,8 +12,20 @@ def check(path):
         if ipa.testzip() is not None:
             raise ValueError("Damaged IPA")
         info = plistlib.loads(ipa.read(base + "Info.plist"))
-        if not ipa.getinfo(base + "CineLogCamera").file_size:
-            raise ValueError("Missing app binary")
+        binary = ipa.read(base + "CineLogCamera")
+        magic, arch, _, kind, count = struct.unpack_from("<5I", binary)
+        if (magic, arch, kind) != (0xFEEDFACF, 0x0100000C, 2):
+            raise ValueError("Expected an arm64 Mach-O executable")
+        offset = 32
+        for _ in range(count):
+            command, size = struct.unpack_from("<II", binary, offset)
+            if command == 0x32:  # LC_BUILD_VERSION
+                if struct.unpack_from("<I", binary, offset + 8)[0] != 2:
+                    raise ValueError("Executable does not target physical iOS devices")
+                break
+            offset += size
+        else:
+            raise ValueError("Missing Mach-O platform declaration")
         if base + "embedded.mobileprovision" in ipa.namelist():
             raise ValueError("A provisioning profile cannot be published with this build")
         source = Path(__file__).resolve().parents[1]

@@ -252,7 +252,16 @@ final class CameraSession: NSObject {
         }
     }
 
+    // Only the capture queue may match an asynchronous inspection to the current take.
+    private func deliverInspection(for url: URL, report: RecordingReport?, notice: String?) {
+        queue.async {
+            guard self.currentURL == url, self.state.phase == .inspecting else { return }
+            self.complete(report, notice: notice)
+        }
+    }
+
     private func complete(_ report: RecordingReport?, notice: String?) {
+        dispatchPrecondition(condition: .onQueue(queue))
         currentURL = nil
         state.startTime = nil
         state.notice = notice
@@ -319,10 +328,10 @@ extension CameraSession: AVCaptureFileOutputRecordingDelegate {
                     } catch {
                         note = "Movie saved. Could not save measurements · \(error.localizedDescription)"
                     }
-                    self.queue.async { self.complete(report, notice: note) }
+                    self.deliverInspection(for: url, report: report, notice: note)
                 } catch {
                     let message = "Could not verify \(url.lastPathComponent) · \(error.localizedDescription)"
-                    self.queue.async { self.complete(nil, notice: message) }
+                    self.deliverInspection(for: url, report: nil, notice: message)
                 }
             }
         }
