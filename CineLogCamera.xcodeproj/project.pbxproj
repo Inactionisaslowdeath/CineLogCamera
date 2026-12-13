@@ -31,6 +31,7 @@
 				CAFE0000000000000000001C,
 				CAFE0000000000000000001D,
 				CAFE0000000000000000001E,
+				CAFE00000000000000000029,
 				CAFE00000000000000000003,
 			);
 			sourceTree = "<group>";
@@ -61,6 +62,7 @@
 				CAFE00000000000000000025,
 				CAFE00000000000000000026,
 				CAFE00000000000000000027,
+				CAFE0000000000000000002A,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -85,14 +87,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "CineLog Lab";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.cinelog.lab.ios3cdaca5c0cef;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -118,14 +120,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "CineLog Lab";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.cinelog.lab.ios3cdaca5c0cef;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -154,6 +156,8 @@
 		CAFE00000000000000000027 = {isa = PBXBuildFile; fileRef = CAFE0000000000000000001D; };
 		CAFE0000000000000000001E = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "App/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
 		CAFE00000000000000000028 = {isa = PBXBuildFile; fileRef = CAFE0000000000000000001E; };
+		CAFE00000000000000000029 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LabCore/HLGExperiment.swift"; sourceTree = "<group>"; };
+		CAFE0000000000000000002A = {isa = PBXBuildFile; fileRef = CAFE00000000000000000029; };
 	};
 	rootObject = CAFE00000000000000000001;
 }

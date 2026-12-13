@@ -4,6 +4,8 @@ An iPhone camera diagnostic app using SwiftUI and AVFoundation. Choose a physica
 
 The probe and the movie recorder run sequentially. A pixel buffer observation only describes the probe. The app does not apply a custom log curve. Hardware capabilities and recording quality require a physical device test.
 
+Version 0.2.0 adds an opt-in **4K30 HLG** experiment on the rear main camera. It requests x420 in HLG BT.2020, checks 12 time-ordered UHD buffers, then requests HEVC with the same camera settings. Open Camera Lab for the probe results and Last clip for the saved file header. Keep the matching MOV and TXT for independent decoding. Choose Native to return to automatic capture.
+
 ## Build
 
 The Camera Lab iOS workflow runs portable tests and builds an **unsigned** IPA on macOS. It encrypts the archive to the developer's public certificate before upload. No Apple credentials or provisioning profiles are used. An unsigned archive cannot launch on an iPhone. For your own build, use the local commands below or replace the artifact recipient certificate in your fork.

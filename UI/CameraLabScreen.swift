@@ -15,6 +15,10 @@ struct CameraLabScreen: View {
                     }
                     Section("Data output · separate live probe") {
                         Text(state.probe)
+                        if state.hlg {
+                            Text("This checks 12 buffers before recording. See Last clip for the separate movie header check.")
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     Section("Native movie configuration") {
                         Text(state.configuration)
@@ -56,6 +60,9 @@ struct ClipScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VideoPlayer(player: player).frame(height: 320)
+                    if let assessment = clip.assessment {
+                        Text(assessment).font(.headline).foregroundStyle(.orange)
+                    }
                     Text(clip.url.lastPathComponent).font(.caption).foregroundStyle(.secondary)
                     Text(clip.details).font(.callout.monospacedDigit()).textSelection(.enabled)
                     ShareLink(item: clip.url) { Label("Share movie", systemImage: "film") }

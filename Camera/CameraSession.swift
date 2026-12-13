@@ -21,6 +21,8 @@ final class CameraSession: NSObject {
     private var foreground = false
     private var device: AVCaptureDevice?
     private var probe: AVCaptureVideoDataOutput?
+    private var experiment = HLGExperiment()
+    private var probeFinished = false
     private var movie: AVCaptureMovieFileOutput?
     private var currentURL: URL?
     private var captureReport = ""
@@ -75,9 +77,18 @@ final class CameraSession: NSObject {
 
     func select(_ id: String) {
         queue.async {
-            guard self.foreground, self.state.ready, self.state.phase == .idle,
+            guard self.foreground, self.state.ready, !self.state.hlg, self.state.phase == .idle,
                   id != self.state.selectedID else { return }
             self.configure(id: id, audio: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+        }
+    }
+
+    func useHLG(_ enabled: Bool) {
+        queue.async {
+            guard self.foreground, self.state.phase == .idle, !self.state.permissionBlocked,
+                  enabled != self.state.hlg else { return }
+            self.state.hlg = enabled
+            self.configure(id: self.state.selectedID, audio: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
         }
     }
 
@@ -119,9 +130,48 @@ final class CameraSession: NSObject {
         NativePreset.preferred { session.canSetSessionPreset($0.value) }
     }
 
+    // The older video HDR toggle is not an HLG selector. Choose the actual 10-bit format.
+    private func setHLG(_ camera: AVCaptureDevice) throws {
+        let candidates = camera.formats.filter { format in
+            let desc = format.formatDescription
+            let size = CMVideoFormatDescriptionGetDimensions(desc)
+            return HLGExperiment.matches(width: Int(size.width), height: Int(size.height),
+                                         pixel: CMFormatDescriptionGetMediaSubType(desc))
+                && format.supportedColorSpaces.contains(.HLG_BT2020)
+                && format.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }
+        }
+        func maximum(_ f: AVCaptureDevice.Format) -> Double {
+            f.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? .infinity
+        }
+        guard let format = candidates.min(by: { maximum($0) < maximum($1) }) else {
+            throw LabError("Main camera does not offer 4K30 x420 with HLG BT.2020.")
+        }
+        try camera.lockForConfiguration()
+        defer { camera.unlockForConfiguration() }
+        camera.activeFormat = format
+        if camera.activeColorSpace != .HLG_BT2020 { camera.activeColorSpace = .HLG_BT2020 }
+        let duration = CMTime(value: 1, timescale: 30)
+        camera.activeVideoMinFrameDuration = duration
+        camera.activeVideoMaxFrameDuration = duration
+    }
+
+    private func stillHLG(_ camera: AVCaptureDevice) -> Bool {
+        let desc = camera.activeFormat.formatDescription
+        let size = CMVideoFormatDescriptionGetDimensions(desc)
+        let duration = CMTime(value: 1, timescale: 30)
+        return HLGExperiment.matches(width: Int(size.width), height: Int(size.height),
+                                     pixel: CMFormatDescriptionGetMediaSubType(desc))
+            && camera.activeColorSpace == .HLG_BT2020
+            && CMTimeCompare(camera.activeVideoMinFrameDuration, duration) == 0
+            && CMTimeCompare(camera.activeVideoMaxFrameDuration, duration) == 0
+    }
+
     private func configure(id: String?, audio: Bool) {
         state.ready = false
-        state.message = "Measuring camera output…"
+        state.message = state.hlg ? "Checking 4K30 HLG buffers…" : "Measuring camera output…"
+        state.notice = nil
+        experiment = HLGExperiment()
+        probeFinished = false
         state.probe = "Waiting for a live frame"
         state.configuration = ""
         state.capabilities = nil
@@ -129,7 +179,9 @@ final class CameraSession: NSObject {
         state.microphone = false
         let devices = CameraDiscovery.devices()
         state.lenses = devices.map(CameraDiscovery.lens)
-        guard let selected = devices.first(where: { $0.uniqueID == id }) ?? devices.first else {
+        let main = devices.first { $0.position == .back && $0.deviceType == .builtInWideAngleCamera }
+        let requested = devices.first { $0.uniqueID == id } ?? devices.first
+        guard let selected = state.hlg ? main : requested else {
             unavailable("No supported camera was discovered.")
             return
         }
@@ -147,6 +199,7 @@ final class CameraSession: NSObject {
             session.beginConfiguration()
             session.outputs.forEach { session.removeOutput($0) }
             session.inputs.forEach { session.removeInput($0) }
+            session.automaticallyConfiguresCaptureDeviceForWideColor = !state.hlg
             if session.canSetSessionPreset(.high) { session.sessionPreset = .high }
             guard session.canAddInput(input) else {
                 session.commitConfiguration()
@@ -160,7 +213,13 @@ final class CameraSession: NSObject {
             }
             if session.canAddOutput(data) {
                 session.addOutput(data)
-                if let preset = bestPreset() { session.sessionPreset = preset.value }
+                if state.hlg {
+                    do { try setHLG(selected) }
+                    catch {
+                        session.commitConfiguration()
+                        throw error
+                    }
+                } else if let preset = bestPreset() { session.sessionPreset = preset.value }
                 probe = data
                 data.setSampleBufferDelegate(self, queue: queue)
             }
@@ -168,10 +227,23 @@ final class CameraSession: NSObject {
             state.capabilities = CameraCapabilities(device: selected)
             guard probe != nil else {
                 state.probe = "Data output unavailable for this session."
+                if state.hlg { throw LabError(state.probe) }
                 prepareMovie()
                 return
             }
+            if state.hlg {
+                guard data.availableVideoPixelFormatTypes.contains(HLGExperiment.pixel) else {
+                    state.probe = "Offered · " + data.availableVideoPixelFormatTypes.map(FormatReport.pixel).joined(separator: ", ")
+                    throw LabError("The data output did not offer x420. See Camera Lab.")
+                }
+                data.automaticallyConfiguresOutputBufferDimensions = false
+                data.deliversPreviewSizedOutputBuffers = false
+                data.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: HLGExperiment.pixel]
+            }
             session.startRunning()
+            if state.hlg && !stillHLG(selected) {
+                throw LabError("4K30 HLG was not retained at probe startup.")
+            }
             let offered = data.availableVideoPixelFormatTypes.map(FormatReport.pixel)
             state.probe = """
             Device format during probe
@@ -179,7 +251,12 @@ final class CameraSession: NSObject {
             Offered · \(offered.isEmpty ? "none reported" : offered.joined(separator: ", "))
             """
             queue.asyncAfter(deadline: .now() + 4) { [weak self, weak data] in
-                guard let self, let data, self.probe === data else { return }
+                guard let self, let data, self.probe === data, !self.probeFinished else { return }
+                if self.state.hlg {
+                    self.state.probe += "\n" + self.experiment.summary
+                    self.unavailable("HLG probe timed out after \(self.experiment.count) frames. Retry or choose Native.")
+                    return
+                }
                 self.state.probe += "\nDelivered · no frame within 4 s"
                 self.prepareMovie()
             }
@@ -195,19 +272,30 @@ final class CameraSession: NSObject {
         probe = nil
         let output = AVCaptureMovieFileOutput()
         output.minFreeDiskSpaceLimit = 256 * 1024 * 1024
-        if session.canSetSessionPreset(.high) { session.sessionPreset = .high }
+        if !state.hlg && session.canSetSessionPreset(.high) { session.sessionPreset = .high }
         guard session.canAddOutput(output) else {
             session.commitConfiguration()
             unavailable("Movie output unavailable on this lens.")
             return
         }
         session.addOutput(output)
-        guard let preset = bestPreset() else {
+        let presetName: String
+        if state.hlg {
+            do { try setHLG(device) }
+            catch {
+                session.commitConfiguration()
+                unavailable(error.localizedDescription)
+                return
+            }
+            presetName = HLGExperiment.label
+        } else if let preset = bestPreset() {
+            session.sessionPreset = preset.value
+            presetName = preset.rawValue
+        } else {
             session.commitConfiguration()
             unavailable("No supported movie preset.")
             return
         }
-        session.sessionPreset = preset.value
         session.commitConfiguration()
         if !session.isRunning { session.startRunning() }
         guard session.isRunning, let connection = output.connection(with: .video), connection.isActive else {
@@ -216,6 +304,10 @@ final class CameraSession: NSObject {
         }
         if connection.isVideoOrientationSupported { connection.videoOrientation = .portrait }
         let codecs = output.availableVideoCodecTypes
+        if state.hlg && (!codecs.contains(.hevc) || !stillHLG(device) || !experiment.passed) {
+            unavailable("The movie output could not retain 4K30 HLG with HEVC.")
+            return
+        }
         let preferred = [AVVideoCodecType.hevc, .h264].first { codecs.contains($0) }
         if let preferred {
             output.setOutputSettings([AVVideoCodecKey: preferred], for: connection)
@@ -223,9 +315,9 @@ final class CameraSession: NSObject {
         movie = output
         state.microphone = output.connection(with: .audio)?.isActive == true
         state.configuration = """
-        \(preset.rawValue) · requested codec \(preferred?.rawValue ?? "system default")
+        \(presetName) · requested codec \(preferred?.rawValue ?? "system default")
         \(CameraCapabilities.describe(device.activeFormat))
-        Active · \(CameraCapabilities.color(device.activeColorSpace)) · HDR \(device.isVideoHDREnabled ? "on" : "off")
+        Active · \(CameraCapabilities.color(device.activeColorSpace)) · camera HDR flag \(device.isVideoHDREnabled ? "on" : "off")
         Audio · \(state.microphone ? "connected" : "off — silent video")
         """
         state.telemetry = CameraCapabilities.telemetry(device)
@@ -237,6 +329,10 @@ final class CameraSession: NSObject {
     func toggleRecording() {
         queue.async {
             guard self.foreground, self.state.ready, let movie = self.movie else { return }
+            if self.state.phase == .idle && self.state.hlg && self.device.map(self.stillHLG) != true {
+                self.unavailable("4K30 HLG configuration changed. Retry before recording.")
+                return
+            }
             if self.state.phase.accept(.stop) {
                 movie.stopRecording()
             } else if self.state.phase.accept(.request) {
@@ -278,9 +374,35 @@ final class CameraSession: NSObject {
 extension CameraSession: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
-        guard output === probe, let image = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        let pixel = FormatReport.pixel(CVPixelBufferGetPixelFormatType(image))
-        state.probe += "\nDelivered · \(CVPixelBufferGetWidth(image)) × \(CVPixelBufferGetHeight(image)) · \(pixel)"
+        guard output === probe, !probeFinished, let image = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        let code = CVPixelBufferGetPixelFormatType(image)
+        let width = CVPixelBufferGetWidth(image), height = CVPixelBufferGetHeight(image)
+        if experiment.count == 0 {
+            state.probe += "\nDelivered · \(width) × \(height) · \(FormatReport.pixel(code))"
+        }
+        if state.hlg {
+            func tag(_ key: CFString) -> String {
+                guard let value = CVBufferCopyAttachment(image, key, nil) else { return "unknown" }
+                return String(describing: value)
+            }
+            let p = tag(kCVImageBufferColorPrimariesKey)
+            let t = tag(kCVImageBufferTransferFunctionKey)
+            let m = tag(kCVImageBufferYCbCrMatrixKey)
+            if experiment.count == 0 { state.probe += "\nFirst frame · \(p) · \(t) · \(m)" }
+            experiment.accept(width: width, height: height, pixel: code,
+                              time: CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds,
+                              hlgTags: p == kCVImageBufferColorPrimaries_ITU_R_2020 as String
+                                && t == kCVImageBufferTransferFunction_ITU_R_2100_HLG as String
+                                && m == kCVImageBufferYCbCrMatrix_ITU_R_2020 as String)
+            if let failure = experiment.failure {
+                state.probe += "\n" + failure
+                unavailable(failure)
+                return
+            }
+            guard experiment.passed else { return }
+            state.probe += "\n" + experiment.summary
+        }
+        probeFinished = true
         // Leave the delegate before reconfiguring, without retaining the buffer.
         probe?.setSampleBufferDelegate(nil, queue: nil)
         queue.async { [weak self, weak output] in
@@ -313,18 +435,19 @@ extension CameraSession: AVCaptureFileOutputRecordingDelegate {
                 return
             }
             let snapshot = self.captureReport
+            let hlg = self.state.hlg
             self.publish()
             Task {
                 do {
-                    let report = try await RecordingReport.inspect(url)
+                    let report = try await RecordingReport.inspect(url, hlg: hlg)
                     let warning = error.map { "Recording stopped · \($0.localizedDescription)" }
                     let sidecar = url.deletingPathExtension().appendingPathExtension("txt")
-                    let contents = [url.lastPathComponent, report.details, warning, snapshot]
+                    let contents = [url.lastPathComponent, report.details, report.assessment, warning, snapshot]
                         .compactMap { $0 }.joined(separator: "\n\n")
                     let note: String?
                     do {
                         try contents.write(to: sidecar, atomically: true, encoding: .utf8)
-                        note = warning
+                        note = warning ?? report.assessment
                     } catch {
                         note = "Movie saved. Could not save measurements · \(error.localizedDescription)"
                     }

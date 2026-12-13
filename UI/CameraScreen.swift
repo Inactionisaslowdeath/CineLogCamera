@@ -92,6 +92,17 @@ struct CameraScreen: View {
             if let notice = state.notice {
                 Text(notice).font(.caption).foregroundStyle(.orange).lineLimit(3)
             }
+            Picker("Capture mode", selection: Binding(get: { state.hlg }, set: { manager.capture.useHLG($0) })) {
+                Text("Native").tag(false)
+                Text(HLGExperiment.label).tag(true)
+            }
+            .pickerStyle(.segmented)
+            .disabled(state.phase != .idle || state.permissionBlocked || (!state.ready && !state.hlg))
+            if state.hlg && state.ready {
+                Text("MAIN   ·   x420   ·   12/12 UHD buffers   ·   HEVC requested")
+                    .font(.caption2.monospaced()).foregroundStyle(.orange)
+                    .lineLimit(1).minimumScaleFactor(0.72)
+            }
             HStack(spacing: 4) {
                 ForEach(state.lenses) { lens in
                     Button { manager.capture.select(lens.id) } label: {
@@ -104,7 +115,7 @@ struct CameraScreen: View {
                     }
                 }
             }
-            .disabled(!state.ready || state.phase != .idle)
+            .disabled(state.hlg || !state.ready || state.phase != .idle)
 
             HStack {
                 Button { review = state.clip } label: {

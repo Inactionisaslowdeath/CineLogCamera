@@ -1,6 +1,7 @@
 import Foundation
 
 struct CameraState {
+    var hlg = false
     var lenses: [Lens] = []
     var selectedID: String?
     var capabilities: CameraCapabilities?
@@ -25,6 +26,7 @@ struct CameraState {
         }
         return """
         CineLog Camera Lab · \(ProcessInfo.processInfo.operatingSystemVersionString)
+        Capture mode · \(hlg ? HLGExperiment.label : "Native reference")
         Discovered · \(lenses.map(\.name).joined(separator: ", "))
         \(lensName) · \(capabilities.name)
         \(capabilities.controls)

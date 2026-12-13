@@ -4,9 +4,10 @@ import Foundation
 struct RecordingReport: Identifiable {
     let url: URL
     let details: String
+    let assessment: String?
     var id: URL { url }
 
-    static func inspect(_ url: URL) async throws -> Self {
+    static func inspect(_ url: URL, hlg: Bool) async throws -> Self {
         let asset = AVURLAsset(url: url)
         let duration = try await asset.load(.duration).seconds
         guard duration.isFinite, duration > 0,
@@ -29,17 +30,30 @@ struct RecordingReport: Identifiable {
             }
             return String(describing: value)
         }
+        let atoms = CMFormatDescriptionGetExtension(description,
+            extensionKey: kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms) as? NSDictionary
+        let depth = HLGExperiment.hevcDepth(atoms?["hvcC"] as? Data)
+        let primaries = tag(kCMFormatDescriptionExtension_ColorPrimaries)
+        let transfer = tag(kCMFormatDescriptionExtension_TransferFunction)
+        let matrix = tag(kCMFormatDescriptionExtension_YCbCrMatrix)
+        let colorMatches = primaries == (kCVImageBufferColorPrimaries_ITU_R_2020 as String)
+            && transfer == (kCVImageBufferTransferFunction_ITU_R_2100_HLG as String)
+            && matrix == (kCVImageBufferYCbCrMatrix_ITU_R_2020 as String)
+        let matches = dimensions.width == 3840 && dimensions.height == 2160 && abs(fps - 30) < 0.5
+            && ["hvc1", "hev1"].contains(codec) && depth == 10 && colorMatches
+        let assessment = hlg ? (matches ? "File header matches 4K30 HEVC 10-bit HLG"
+                                        : "File needs review · 4K30 HEVC 10-bit HLG unconfirmed") : nil
         let details = """
         \(dimensions.width) × \(dimensions.height) encoded · \(codec)
         \(String(format: "%.3f", fps)) nominal fps · \(String(format: "%.2f", duration)) s
         \(String(format: "%.2f", rate / 1_000_000)) Mb/s estimated · \(ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))
         Audio tracks · \(audio.count)
-        Primaries · \(tag(kCMFormatDescriptionExtension_ColorPrimaries))
-        Transfer · \(tag(kCMFormatDescriptionExtension_TransferFunction))
-        Matrix · \(tag(kCMFormatDescriptionExtension_YCbCrMatrix))
-        Encoded bit depth · unverified
+        Primaries · \(primaries)
+        Transfer · \(transfer)
+        Matrix · \(matrix)
+        Encoded bit depth · \(depth.map { "\($0)-bit (hvcC)" } ?? "unverified")
         """
-        return Self(url: url, details: details)
+        return Self(url: url, details: details, assessment: assessment)
     }
 }
 
