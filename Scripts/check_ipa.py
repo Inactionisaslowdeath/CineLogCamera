@@ -35,7 +35,7 @@ def check(path):
         required = plistlib.loads((source / "App/Info.plist").read_bytes())
         required.update(CFBundleIdentifier="dev.cinelog.lab.ios3cdaca5c0cef",
                         CFBundleExecutable="CineLogCamera", UIDeviceFamily=[1],
-                        CFBundleShortVersionString="0.3.0", CFBundleVersion="3",
+                        CFBundleShortVersionString="0.4.0", CFBundleVersion="4",
                         CFBundleSupportedPlatforms=["iPhoneOS"], MinimumOSVersion="16.0")
         for key, value in required.items():
             if info.get(key) != value:

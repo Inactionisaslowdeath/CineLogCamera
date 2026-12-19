@@ -25,8 +25,8 @@ def stage(dest):
         shutil.copyfile(ROOT / "Packaging" / name, dest / name)
     shutil.copyfile(ROOT / "App/PrivacyInfo.xcprivacy", dest / "PrivacyInfo.xcprivacy")
     info = plistlib.loads((ROOT / "App/Info.plist").read_bytes())
-    info.update(CFBundleDisplayName="CineLog Lab", CFBundleShortVersionString="0.3.0",
-                CFBundleVersion="3", UIDeviceFamily=[1],
+    info.update(CFBundleDisplayName="CineLog Lab", CFBundleShortVersionString="0.4.0",
+                CFBundleVersion="4", UIDeviceFamily=[1],
                 UIApplicationSceneManifest={"UIApplicationSupportsMultipleScenes": False})
     (dest / "Info.plist").write_bytes(plistlib.dumps(info))
     return len(inputs)

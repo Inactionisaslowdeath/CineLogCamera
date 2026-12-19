@@ -6,6 +6,12 @@ The probe and the movie recorder run sequentially. A pixel buffer observation on
 
 Version 0.2.0 adds an opt-in **4K30 HLG** experiment on the rear main camera. It requests x420 in HLG BT.2020, checks 12 time-ordered UHD buffers, then requests HEVC with the same camera settings. Open Camera Lab for the probe results and Last clip for the saved file header. Keep the matching MOV and TXT for independent decoding. Choose Native to return to automatic capture.
 
+## Automated shutter sweep · 0.4.0
+
+Support the phone under steady lighting. Choose **4K30 HLG**, wait for 12/12 and let focus and white balance settle. Select **Shutter sweep → Start sweep**. Keep the app open for about 75 seconds. The app locks the current focus and white balance, requests ISO 34 and records seven eight-second movies. It waits two seconds after each adjustment.
+
+The sequence uses 1/60, 1/30, 1/120, 1/250, 1/500, 1/1000 and 1/60 s. Use **Cancel sweep** to stop early. Completed clips remain in Files. Check the run ID and step in each TXT alongside the MOV and CSV. A completed run leaves the locks enabled at the final setting. Use **Controls → Reset to Auto** to release them.
+
 ## Manual controls · 0.3.0
 
 Choose the lens and mode first. Open **Controls** when the preview is ready. **Lock current** fills in the supported settings. Adjust ISO, shutter, RGB gains or lens position and tap **Apply**. Each switch can also be used independently. The shutter ceiling follows the frame duration. White balance gains are normalized to a minimum channel of one. Apply waits for hardware completion. Inspect the readback before recording. **Reset to Auto**, lens changes, mode changes and session restarts restore automatic operation.

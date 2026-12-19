@@ -5,6 +5,8 @@ struct RecordingReport: Identifiable {
     let url: URL
     let details: String
     let assessment: String?
+    let matchesHLG: Bool
+    let duration: Double
     var id: URL { url }
 
     static func inspect(_ url: URL, hlg: Bool) async throws -> Self {
@@ -53,7 +55,7 @@ struct RecordingReport: Identifiable {
         Matrix · \(matrix)
         Encoded bit depth · \(depth.map { "\($0)-bit (hvcC)" } ?? "unverified")
         """
-        return Self(url: url, details: details, assessment: assessment)
+        return Self(url: url, details: details, assessment: assessment, matchesHLG: matches, duration: duration)
     }
 }
 

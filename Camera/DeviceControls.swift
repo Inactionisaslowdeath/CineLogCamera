@@ -23,7 +23,8 @@ enum DeviceControls {
     }
 
     // Called on the session queue. Every setter is checked before the first mutation.
-    static func apply(_ c: ControlValues, to d: AVCaptureDevice, group: DispatchGroup) throws {
+    static func apply(_ c: ControlValues, to d: AVCaptureDevice, group: DispatchGroup,
+                      exposureOnly: Bool = false) throws {
         try d.lockForConfiguration()
         defer { d.unlockForConfiguration() }
         if c.manual && limits(d)?.accepts(c) != true { throw LabError("Controls outside current camera limits.") }
@@ -38,6 +39,7 @@ enum DeviceControls {
         } else if d.isExposureModeSupported(.continuousAutoExposure) {
             d.exposureMode = .continuousAutoExposure
         }
+        if exposureOnly { return }
         if c.white {
             let gains = AVCaptureDevice.WhiteBalanceGains(redGain: Float(c.red), greenGain: Float(c.green),
                                                          blueGain: Float(c.blue))

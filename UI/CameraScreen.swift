@@ -31,6 +31,7 @@ private struct Preview: UIViewRepresentable {
 struct CameraScreen: View {
     @StateObject private var manager = CameraManager()
     @Environment(\.scenePhase) private var scene
+    @State private var confirmSweep = false
     @State private var showLab = false
     @State private var showControls = false
     @State private var review: RecordingReport?
@@ -98,7 +99,7 @@ struct CameraScreen: View {
                 Text(HLGExperiment.label).tag(true)
             }
             .pickerStyle(.segmented)
-            .disabled(state.applying || state.phase != .idle || state.permissionBlocked || (!state.ready && !state.hlg))
+            .disabled(state.sweeping || state.applying || state.phase != .idle || state.permissionBlocked || (!state.ready && !state.hlg))
             if state.hlg && state.ready {
                 Text("MAIN   ·   x420   ·   12/12 UHD buffers   ·   HEVC requested")
                     .font(.caption2.monospaced()).foregroundStyle(.orange)
@@ -116,26 +117,30 @@ struct CameraScreen: View {
                 .padding(.horizontal, 12).frame(minHeight: 44)
                 .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
             }
-            .disabled(!state.ready || state.applying || state.limits == nil || state.phase != .idle)
-            HStack(spacing: 4) {
-                ForEach(state.lenses) { lens in
-                    Button { manager.capture.select(lens.id) } label: {
-                        Text(lens.name)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .foregroundStyle(state.selectedID == lens.id ? Color.black : .white)
-                            .background(state.selectedID == lens.id ? Color.orange : .white.opacity(0.1), in: Capsule())
+            .disabled(state.sweeping || !state.ready || state.applying || state.limits == nil || state.phase != .idle)
+            if state.hlg {
+                sweepControls
+            } else {
+                HStack(spacing: 4) {
+                    ForEach(state.lenses) { lens in
+                        Button { manager.capture.select(lens.id) } label: {
+                            Text(lens.name)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(state.selectedID == lens.id ? Color.black : .white)
+                                .background(state.selectedID == lens.id ? Color.orange : .white.opacity(0.1), in: Capsule())
+                        }
                     }
                 }
+                .disabled(state.hlg || state.applying || !state.ready || state.phase != .idle)
             }
-            .disabled(state.hlg || state.applying || !state.ready || state.phase != .idle)
 
             HStack {
                 Button { review = state.clip } label: {
                     Label("Last clip", systemImage: "play.rectangle")
                 }
-                .disabled(state.clip == nil || state.phase != .idle)
+                .disabled(state.sweeping || state.clip == nil || state.phase != .idle)
                 .frame(maxWidth: .infinity)
                 Button { manager.capture.toggleRecording() } label: {
                     ZStack {
@@ -148,13 +153,13 @@ struct CameraScreen: View {
                     }
                 }
                 .accessibilityLabel(state.phase == .recording ? "Stop recording" : "Start recording")
-                .disabled(!state.ready || state.applying || state.controlError != nil ||
+                .disabled(state.sweeping || !state.ready || state.applying || state.controlError != nil ||
                             (state.phase != .idle && state.phase != .recording))
                 .opacity(state.ready ? 1 : 0.45)
                 Button { showLab = true } label: {
                     Label("Camera Lab", systemImage: "list.bullet.rectangle")
                 }
-                .disabled(state.capabilities == nil || state.phase != .idle)
+                .disabled(state.sweeping || state.capabilities == nil || state.phase != .idle)
                 .frame(maxWidth: .infinity)
             }
             .font(.caption.weight(.medium))
@@ -167,6 +172,10 @@ struct CameraScreen: View {
             if phase == .active { manager.start() }
             if phase == .background { manager.pause() }
         }
+        .onChange(of: state.sweeping) { running in
+            UIApplication.shared.isIdleTimerDisabled = running
+        }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onReceive(timer) { _ in manager.tick() }
         .sheet(isPresented: $showLab) { CameraLabScreen(state: state) }
         .sheet(isPresented: $showControls) {
@@ -175,10 +184,45 @@ struct CameraScreen: View {
         .sheet(item: $review) { ClipScreen(clip: $0) }
     }
 
+    @ViewBuilder private var sweepControls: some View {
+        if let run = state.sweep {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(run.label) · \(run.stage.rawValue)")
+                        .font(.subheadline.monospacedDigit().weight(.semibold))
+                    ProgressView(value: Double(run.index), total: Double(ShutterSweep.rates.count))
+                        .tint(.orange)
+                }
+                Button("Cancel sweep") { manager.capture.cancelSweep() }
+                    .font(.subheadline.bold()).tint(.orange)
+                    .frame(minHeight: 44)
+            }
+        } else {
+            Button { confirmSweep = true } label: {
+                HStack {
+                    Label("Shutter sweep", systemImage: "timer")
+                    Spacer()
+                    Text("ISO 34 · 7 × 8 s").monospacedDigit()
+                }
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 12).frame(minHeight: 44)
+                .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+            }
+            .tint(.orange)
+            .disabled(!state.ready || state.applying || state.phase != .idle)
+            .alert("Start shutter sweep?", isPresented: $confirmSweep) {
+                Button("Start sweep") { manager.capture.startSweep() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Hold the phone steady. Current white balance and focus will lock at ISO 34. Seven clips take about 75 seconds.\n\n1/60 → 1/30 → 1/120 → 1/250 → 1/500 → 1/1000 → 1/60 s")
+            }
+        }
+    }
+
     @ViewBuilder private var status: some View {
         switch state.phase {
         case .idle:
-            Text(state.clip == nil ? "STANDBY" : "LAST CLIP READY")
+            Text(state.sweeping ? "SWEEP · ISO 34" : (state.clip == nil ? "STANDBY" : "LAST CLIP READY"))
         case .starting: Text("STARTING")
         case .recording:
             HStack {

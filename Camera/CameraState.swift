@@ -10,6 +10,8 @@ struct CameraState {
     var actual = ControlValues()
     var requested = ControlValues()
     var applying = false
+    var sweep: ShutterSweep?
+    var sweeping: Bool { sweep != nil }
     var controlError: String?
     var lockNote = ""
     var probe = "Waiting for a live frame"
